@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix volttrace run dev --",
+    "build": "npm --prefix volttrace run build",
+    "check": "npm --prefix volttrace run check",
+    "lint": "npm --prefix volttrace run lint",
+    "test": "npm --prefix volttrace test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide-svelte": "^1.0.1"
+  }
+}
