@@ -1,0 +1,66 @@
+export interface StationOption {
+	id: string;
+	name: string;
+	locality: string;
+}
+
+export interface FeedbackInput {
+	stationId: string | null;
+	rating: number;
+	message: string;
+}
+
+export const categories = ['charging', 'station', 'payment', 'other'] as const;
+export type ComplaintCategory = (typeof categories)[number];
+
+export const paymentReasons = [
+	'failed_transaction',
+	'duplicate_payment',
+	'incorrect_billing',
+	'deducted_not_started',
+	'refund_request'
+] as const;
+export type PaymentReason = (typeof paymentReasons)[number];
+
+export const statuses = [
+	'submitted',
+	'under_review',
+	'assigned',
+	'in_progress',
+	'resolved',
+	'closed'
+] as const;
+export type TicketStatus = (typeof statuses)[number];
+
+export const statusLabels: Record<TicketStatus, string> = {
+	submitted: 'Submitted',
+	under_review: 'Under review',
+	assigned: 'Assigned',
+	in_progress: 'In progress',
+	resolved: 'Resolved',
+	closed: 'Closed'
+};
+
+export interface TicketReceipt {
+	reference: string;
+	accessCode: string;
+}
+
+export interface TicketCredentials {
+	reference: string;
+	accessCode: string;
+}
+
+export interface TicketUpdate {
+	status: TicketStatus;
+	message: string;
+	createdAt: string;
+}
+
+export interface TicketDetails {
+	reference: string;
+	status: TicketStatus;
+	subject: string;
+	stationName: string;
+	updates: TicketUpdate[];
+}
