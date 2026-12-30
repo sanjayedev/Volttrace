@@ -13,6 +13,17 @@
 	import type { PageProps } from './$types';
 	import { statusLabels, statuses, type TicketStatus } from '#lib/features/support/contracts.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	async function downloadStationCode(id: string) {
+		const { renderSVG } = await import('uqr');
+		const target = new URL(resolve('/(public)/complaints/new'), location.origin);
+		target.searchParams.set('station', id);
+		const code = renderSVG(target.href, { border: 4, pixelSize: 12 });
+		const link = document.createElement('a');
+		link.download = 'volttrace-' + id + '.svg';
+		link.href = URL.createObjectURL(new Blob([code], { type: 'image/svg+xml' }));
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+	}
 	let { data, form }: PageProps = $props();
 	let section = $state<'queue' | 'stations' | 'staff' | 'incidents'>('queue');
 	const operator = $derived(data.staff.role !== 'technician');
@@ -63,7 +74,7 @@
 		</div>
 		<div class="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
 			{#each metrics as metric (metric.label)}
-				<div class="border border-border bg-card p-4">
+				<div class="rounded-xl border border-border bg-card p-4">
 					<div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
 						<span>{metric.label}</span><metric.icon size={17} />
 					</div>
@@ -136,12 +147,12 @@
 				{form.success}
 			</p>{/if}
 		{#if section === 'queue'}
-			<div class="border border-border bg-card">
+			<div class="rounded-xl border border-border bg-card">
 				<div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
 					<div>
 						<h2 class="font-semibold">Complaint queue</h2>
 						<p class="text-xs text-muted-foreground">
-							Latest 100 records · {data.staff.role === 'technician'
+							{data.total} results · {data.staff.role === 'technician'
 								? 'Assigned to you'
 								: 'All stations'}
 						</p>
@@ -154,9 +165,9 @@
 							class="form-control w-auto text-sm"
 							value={data.filter}
 						>
-							<option value="">All statuses</option>{#each statuses as status (status)}<option
-									value={status}
-								>
+							<option value="">All statuses</option><option value="overdue">
+								SLA overdue
+							</option>{#each statuses as status (status)}<option value={status}>
 									{statusLabels[status]}
 								</option>{/each}
 						</select>
@@ -232,6 +243,34 @@
 					</table>
 				</div>
 			</div>
+			{#if data.total > 25 || data.pageNumber > 1}
+				<nav aria-label="Queue pages" class="mt-4 flex items-center justify-between gap-3 text-sm">
+					<div>
+						{#if data.pageNumber > 1}<Button
+								variant="outline"
+								href={resolve('/admin') +
+									'?status=' +
+									encodeURIComponent(data.filter) +
+									'&page=' +
+									(data.pageNumber - 1)}
+							>
+								Previous
+							</Button>{/if}
+					</div>
+					<span>Page {data.pageNumber}</span>
+					<div>
+						{#if data.pageNumber * 25 < data.total}<Button
+								variant="outline"
+								href={resolve('/admin') +
+									'?status=' +
+									encodeURIComponent(data.filter) +
+									'&page=' +
+									(data.pageNumber + 1)}
+							>
+								Next
+							</Button>{/if}
+					</div>
+				</nav>{/if}
 		{:else if section === 'stations'}
 			<div class="grid gap-3">
 				{#each data.stations as station (station.id)}
@@ -241,6 +280,20 @@
 						class="grid items-end gap-3 border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto_auto]"
 					>
 						<input type="hidden" name="id" value={station.id} />
+						{#if station.is_active}<div
+								class="flex items-center justify-between gap-4 sm:col-span-full"
+							>
+								<span class="text-xs text-muted-foreground">
+									Report an issue · {station.locality}
+								</span><Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onclick={() => void downloadStationCode(station.id)}
+								>
+									Download station QR
+								</Button>
+							</div>{/if}
 						<label class="grid gap-1 text-sm">
 							Station name<input
 								name="name"
@@ -290,7 +343,7 @@
 				{/if}
 			</div>
 		{:else if section === 'staff'}
-			<div class="border border-border bg-card">
+			<div class="rounded-xl border border-border bg-card">
 				<h2 class="border-b border-border p-4 font-semibold">Staff directory</h2>
 				{#each data.staffList as person (person.id)}
 					<form
@@ -343,7 +396,7 @@
 				</label>
 				<Button type="submit">Create incident</Button>
 			</form>
-			<div class="border border-border bg-card">
+			<div class="rounded-xl border border-border bg-card">
 				{#each data.incidents as incident (incident.id)}<div
 						class="flex items-center justify-between gap-3 border-b border-border p-4"
 					>

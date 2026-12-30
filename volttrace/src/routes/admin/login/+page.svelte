@@ -8,7 +8,7 @@
 
 <svelte:head><title>Staff sign-in — VoltTrace</title></svelte:head>
 <main class="flex min-h-screen items-center justify-center bg-background p-6">
-	<section class="w-full max-w-md border border-border bg-card p-7 sm:p-10">
+	<section class="w-full max-w-md rounded-2xl border border-border bg-card p-7 sm:p-10">
 		<a
 			href={resolve('/(public)')}
 			class="mb-8 flex items-center gap-2 text-lg font-semibold text-primary"

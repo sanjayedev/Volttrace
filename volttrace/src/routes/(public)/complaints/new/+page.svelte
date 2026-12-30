@@ -40,6 +40,18 @@
 		event.preventDefault();
 		if (busy || !stationId || !(event.currentTarget instanceof HTMLFormElement)) return;
 		error = '';
+		const fields = new FormData(event.currentTarget);
+		const subject = fields.get('subject');
+		const details = fields.get('description');
+		if (
+			typeof subject !== 'string' ||
+			subject.trim().length < 5 ||
+			typeof details !== 'string' ||
+			details.trim().length < 10
+		) {
+			error = 'Enter at least 5 characters for the summary and 10 for the details.';
+			return;
+		}
 		if (
 			files &&
 			(files.length > 3 ||
@@ -52,11 +64,11 @@
 			error = 'Choose up to 3 JPG, PNG or WebP images, each no larger than 10 MB.';
 			return;
 		}
-		const data = new FormData(event.currentTarget);
-		if (!files?.length) data.delete('evidence');
+
+		if (!files?.length) fields.delete('evidence');
 		busy = true;
 		try {
-			receipt = await submitComplaint(data);
+			receipt = await submitComplaint(fields);
 		} catch (cause) {
 			error = errorMessage(cause);
 		} finally {
@@ -67,8 +79,14 @@
 
 <svelte:head><title>Report an issue — VoltTrace</title></svelte:head>
 <FormShell
-	title="Report a charging issue"
-	description="Tell us what happened so the support team can investigate. Save your tracking details after submission."
+	title={receipt
+		? 'Your ticket details'
+		: category === 'payment'
+			? 'Report a payment issue'
+			: 'Report a charging issue'}
+	description={receipt
+		? 'Save your receipt before leaving this page.'
+		: 'Tell us what happened so the support team can investigate.'}
 >
 	{#if receipt}
 		<div class="grid gap-4" role="status">
@@ -87,6 +105,32 @@
 					<dd class="mt-1 font-mono font-semibold break-all text-primary">{receipt.accessCode}</dd>
 				</div>
 			</dl>
+			<Button
+				variant="outline"
+				onclick={() => {
+					if (!receipt) return;
+					const link = document.createElement('a');
+					link.download = receipt.reference + '.txt';
+					link.href = URL.createObjectURL(
+						new Blob(
+							[
+								'VoltTrace — Keep this receipt private.\nTicket reference: ' +
+									receipt.reference +
+									'\nPrivate tracking code: ' +
+									receipt.accessCode +
+									'\nTrack: ' +
+									location.origin +
+									resolve('/(public)/track')
+							],
+							{ type: 'text/plain' }
+						)
+					);
+					link.click();
+					setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+				}}
+			>
+				Save private receipt (.txt)
+			</Button>
 			<Button href={resolve('/(public)/track')}>Track complaint</Button>
 		</div>
 	{:else}
@@ -127,6 +171,7 @@
 					name="subject"
 					class="form-control"
 					required
+					minlength="5"
 					maxlength="120"
 					placeholder="A short description of the issue"
 				/>

@@ -7,8 +7,8 @@ export const GET: RequestHandler = async () => {
 	} catch (error) {
 		console.error(
 			'Station request failed',
-			error instanceof Error ? error.message : 'Unknow error '
+			error instanceof Error ? error.message : 'Unknown error'
 		);
-		return Response.json({ message: 'Unable to retrieve chargig stations' }, { status: 500 });
+		return Response.json({ message: 'Unable to retrieve charging stations' }, { status: 500 });
 	}
 };

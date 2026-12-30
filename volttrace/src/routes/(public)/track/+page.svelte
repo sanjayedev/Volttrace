@@ -14,15 +14,22 @@
 	let ticket = $state<TicketDetails | null>(null);
 	let error = $state('');
 	let busy = $state(false);
+	let revision = 0;
+	let stale = $state(false);
+	function resetLookup() {
+		revision++;
+		trackedCredentials = null;
+		ticket = null;
+		stale = false;
+		error = '';
+	}
 	// Credentials remain in memory; no URL, local storage or public realtime channel.
 	let trackedCredentials = $state<{ reference: string; accessCode: string } | null>(null);
 
 	async function lookup() {
 		if (busy || !reference.trim() || !accessCode.trim()) return;
 		busy = true;
-		error = '';
-		ticket = null;
-		trackedCredentials = null;
+		resetLookup();
 		try {
 			const credentials = { reference: reference.trim(), accessCode: accessCode.trim() };
 			ticket = await trackComplaint(credentials);
@@ -39,6 +46,7 @@
 		busy = true;
 		error = '';
 		try {
+			revision++;
 			ticket = await changeTicketResolution(trackedCredentials, action);
 		} catch (cause) {
 			error = errorMessage(cause);
@@ -55,20 +63,27 @@
 		async function refresh() {
 			if (!credentials || refreshing || busy || document.visibilityState !== 'visible') return;
 			refreshing = true;
+			const started = revision;
 			try {
 				const next = await trackComplaint(credentials);
-				if (active && trackedCredentials === credentials && !busy) ticket = next;
+				if (active && started === revision && trackedCredentials === credentials && !busy) {
+					ticket = next;
+					stale = false;
+				}
 			} catch {
-				// The manual refresh remains available if a background request fails.
+				if (active && started === revision) stale = true;
 			} finally {
 				refreshing = false;
 			}
 		}
+		const onVisibility = () => void refresh();
+		document.addEventListener('visibilitychange', onVisibility);
 		const interval = setInterval(() => {
 			void refresh();
 		}, 20000);
 		return () => {
 			active = false;
+			document.removeEventListener('visibilitychange', onVisibility);
 			clearInterval(interval);
 		};
 	});
@@ -90,6 +105,8 @@
 			<label class="field-label" for="reference">Ticket reference</label><input
 				id="reference"
 				class="form-control"
+				disabled={busy}
+				oninput={resetLookup}
 				bind:value={reference}
 				required
 				maxlength="100"
@@ -102,6 +119,8 @@
 				id="accessCode"
 				type="password"
 				class="form-control"
+				disabled={busy}
+				oninput={resetLookup}
 				bind:value={accessCode}
 				required
 				maxlength="200"
@@ -110,8 +129,8 @@
 			/>
 		</div>
 		<p class="field-help flex items-start gap-2">
-			<LockKeyhole size={16} class="mt-0.5 shrink-0 text-primary" aria-hidden="true" /> Your tracking
-			code is sent in the request body, not in the page URL.
+			<LockKeyhole size={16} class="mt-0.5 shrink-0 text-primary" aria-hidden="true" /> Keep your code
+			private. Anyone with both details can manage this complaint.
 		</p>
 		{#if error}<p
 				role="alert"
@@ -142,12 +161,18 @@
 					{statusLabels[ticket.status]}
 				</span>
 			</div>
+			<p role="status" class="field-help mt-4">
+				{stale
+					? 'Could not refresh. Progress may be out of date.'
+					: 'Updates every 20 seconds while this tab is visible.'}
+			</p>
 			<ol class="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
 				{#each statuses as status, index (status)}
 					<li
 						class={[
 							'rounded-lg border border-border p-3 text-sm',
-							index <= statuses.indexOf(ticket.status) && 'text-primary'
+							index <= statuses.indexOf(ticket.status) && 'text-primary',
+							status === ticket.status && 'border-primary/60 bg-primary/10'
 						]}
 						aria-current={status === ticket.status ? 'step' : undefined}
 					>

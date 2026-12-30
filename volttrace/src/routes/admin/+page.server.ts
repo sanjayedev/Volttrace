@@ -17,14 +17,27 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 	const supabase = createServiceClient();
 	const filter = url.searchParams.get('status') ?? '';
 	const now = new Date().toISOString();
+	const requested = Number(url.searchParams.get('page'));
+	const pageNumber =
+		Number.isSafeInteger(requested) && requested > 0 && requested < 1000000 ? requested : 1;
+	const offset = (pageNumber - 1) * 25;
 	let query = supabase
 		.from('complaints')
 		.select(
-			'id,reference,subject,status,priority,created_at,sla_due_at,assigned_to,charging_stations(name,locality),staff_members(display_name)'
+			'id,reference,subject,status,priority,created_at,sla_due_at,assigned_to,charging_stations(name,locality),staff_members(display_name)',
+			{ count: 'exact' }
 		);
 	if (staff.role === 'technician') query = query.eq('assigned_to', staff.id);
 	if (statuses.some((status) => status === filter)) query = query.eq('status', filter);
-	const records = await query.order('created_at', { ascending: false }).limit(100);
+	if (filter === 'overdue')
+		query = query
+			.not('status', 'in', '(resolved,closed)')
+			.lt('sla_due_at', now)
+			.order('sla_due_at');
+	const records = await query
+		.order('created_at', { ascending: false })
+		.order('id')
+		.range(offset, offset + 24);
 	if (records.error) throw new Error('Complaint queue unavailable');
 
 	const scopedCount = (kind: 'all' | 'open' | 'overdue' | 'resolved') => {
@@ -57,6 +70,7 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 					.from('incidents')
 					.select('id,title,is_open,charging_stations(name)')
 					.order('created_at', { ascending: false })
+					.order('id')
 					.limit(100),
 				Promise.all(
 					[1, 2, 3, 4, 5].map((rating) =>
@@ -89,6 +103,8 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 	return {
 		staff,
 		complaints: records.data,
+		pageNumber,
+		total: records.count ?? 0,
 		filter,
 		now,
 		metrics: {

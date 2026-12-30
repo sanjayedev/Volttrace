@@ -52,6 +52,7 @@
 	},
 	"dependencies": {
 		"@lucide/svelte": "^1.96.0",
-		"@supabase/supabase-js": "^2.121.0"
+		"@supabase/supabase-js": "^2.121.0",
+		"uqr": "^0.1.3"
 	}
 }
