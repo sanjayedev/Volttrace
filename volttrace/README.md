@@ -1,56 +1,29 @@
-# sv
+# VoltTrace application
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+The SvelteKit application for the VoltTrace customer and staff portals.
 
-## Creating a project
+## Run locally
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
+1. Create `.env` from `.env.example`, using the correct Supabase project values.
+2. For database setup, staff provisioning, and security details, follow [docs/backend-handoff.md](docs/backend-handoff.md).
+3. Install and start:
 
 ```sh
-# recreate this project
-npx sv@1.12.1 create --template minimal --types ts --add prettier eslint vitest="usages:unit,component" tailwindcss="plugins:forms" --install npm volttrace
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+npm ci
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+Customer support: `/`. Staff login: `/admin/login`.
 
-To create a production version of your app:
+## Verify
 
 ```sh
+npm run check
+npm run lint
+npm run test:unit -- --run --project server
 npm run build
 ```
 
-You can preview the production build with `npm run preview`.
+To run the browser component tests, install headless Chromium with `npx playwright install chromium --only-shell`, then run `npm test`.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+The existing demonstration database has the committed incremental migrations applied. Never commit any actual Supabase secret or tracking credential.

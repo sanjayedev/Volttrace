@@ -2,7 +2,11 @@
 	import { LockKeyhole, RefreshCw } from '@lucide/svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import FormShell from '#lib/components/layout/FormShell.svelte';
-	import { trackComplaint, errorMessage } from '#lib/features/support/api.js';
+	import {
+		trackComplaint,
+		changeTicketResolution,
+		errorMessage
+	} from '#lib/features/support/api.js';
 	import { statusLabels, statuses, type TicketDetails } from '#lib/features/support/contracts.js';
 
 	let reference = $state('');
@@ -10,20 +14,64 @@
 	let ticket = $state<TicketDetails | null>(null);
 	let error = $state('');
 	let busy = $state(false);
+	// Credentials remain in memory; no URL, local storage or public realtime channel.
+	let trackedCredentials = $state<{ reference: string; accessCode: string } | null>(null);
 
 	async function lookup() {
 		if (busy || !reference.trim() || !accessCode.trim()) return;
 		busy = true;
 		error = '';
 		ticket = null;
+		trackedCredentials = null;
 		try {
-			ticket = await trackComplaint({ reference: reference.trim(), accessCode: accessCode.trim() });
+			const credentials = { reference: reference.trim(), accessCode: accessCode.trim() };
+			ticket = await trackComplaint(credentials);
+			trackedCredentials = credentials;
 		} catch (cause) {
 			error = errorMessage(cause);
 		} finally {
 			busy = false;
 		}
 	}
+
+	async function resolution(action: 'confirm' | 'reopen') {
+		if (busy || !trackedCredentials) return;
+		busy = true;
+		error = '';
+		try {
+			ticket = await changeTicketResolution(trackedCredentials, action);
+		} catch (cause) {
+			error = errorMessage(cause);
+		} finally {
+			busy = false;
+		}
+	}
+
+	$effect(() => {
+		const credentials = trackedCredentials;
+		if (!credentials) return;
+		let refreshing = false;
+		let active = true;
+		async function refresh() {
+			if (!credentials || refreshing || busy || document.visibilityState !== 'visible') return;
+			refreshing = true;
+			try {
+				const next = await trackComplaint(credentials);
+				if (active && trackedCredentials === credentials && !busy) ticket = next;
+			} catch {
+				// The manual refresh remains available if a background request fails.
+			} finally {
+				refreshing = false;
+			}
+		}
+		const interval = setInterval(() => {
+			void refresh();
+		}, 20000);
+		return () => {
+			active = false;
+			clearInterval(interval);
+		};
+	});
 </script>
 
 <svelte:head><title>Track complaint — VoltTrace</title></svelte:head>
@@ -107,6 +155,19 @@
 					</li>
 				{/each}
 			</ol>
+			{#if ticket.status === 'resolved'}
+				<div class="mt-6 grid gap-3 rounded-lg border border-border p-4">
+					<p class="text-sm font-medium">Was your issue resolved?</p>
+					<div class="flex flex-wrap gap-2">
+						<Button disabled={busy} onclick={() => resolution('confirm')}>
+							Confirm resolution
+						</Button>
+						<Button variant="outline" disabled={busy} onclick={() => resolution('reopen')}>
+							Reopen complaint
+						</Button>
+					</div>
+				</div>
+			{/if}
 			<h3 class="mt-7 font-semibold">Progress updates</h3>
 			{#if ticket.updates.length}
 				<ol class="mt-4 grid gap-4">

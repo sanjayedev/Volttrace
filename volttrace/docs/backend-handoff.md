@@ -1,46 +1,63 @@
-# VoltTrace backend training handoff
+# VoltTrace backend — development and learning handoff
 
-The public frontend is ready to integrate. There are deliberately no database migrations, server endpoints, authentication implementations, fake tickets or simulated successful submissions in this milestone.
+The public portal and staff operations portal now use genuine Supabase persistence. This branch builds on the student's manually implemented environment, station repository, GET endpoint and complaint validation.
 
-## First assignment: charging stations
+## Local configuration
 
-Design a PostgreSQL table for charging stations, with a unique primary key, name, locality, active state and creation time. Decide which fields are mandatory. Create the migration yourself, then insert clearly labelled fictional demonstration records. In SvelteKit, implement the server-only data access and the endpoint below.
+1. Run commands inside the inner `volttrace` directory.
+2. Keep the existing `.env` values for `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Add a **server-only** `SUPABASE_SECRET_KEY` (the dashboard's modern `sb_secret_...` key), and generate a separate rate-limit secret:
 
-Acceptance criteria:
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-- Only active stations are returned to the public portal.
-- The response follows the exact contract; an empty array is valid.
-- Database credentials and privileged keys never reach the client.
-- Database errors return a controlled response without exposing internal details.
-- Once complete, station selection works on both customer forms.
+   Store the output as `RATE_LIMIT_SECRET` in `.env`. Do not commit either secret. See `.env.example`.
 
-## API contracts
+3. Run `npm ci`, `npm run check`, `npm run test:unit -- --run --project server`, `npm run dev`.
+4. Open `/complaints/new`, submit a test issue and retain both returned credentials privately. Use `/track` to view it. Try feedback and payment categories. Do not use real payment details.
+5. Staff sign-in is at `/admin/login`. Create a user in Supabase Authentication → Users (choose a strong password, confirm the email), then in the SQL Editor provision that specific identity:
 
-All API routes return JSON. Use application/json response content type and suitable HTTP status codes. No customer session or account required for these public routes.
+   ```sql
+   INSERT INTO public.staff_members(id, display_name, role)
+   SELECT id, 'Your Name', 'admin'
+   FROM auth.users
+   WHERE email = 'your-staff-email@example.com';
+   ```
 
-| Method | Path            | Request                 | Successful response |
-| ------ | --------------- | ----------------------- | ------------------- |
-| GET    | /api/stations   | None                    | StationOption[]     |
-| POST   | /api/feedback   | JSON: FeedbackInput     | { accepted: true }  |
-| POST   | /api/complaints | multipart/form-data     | TicketReceipt       |
-| POST   | /api/track      | JSON: TicketCredentials | TicketDetails       |
+   Replace both placeholders. Use separate users with the `support` or `technician` role for assignment tests. There are no hardcoded staff accounts and no public staff registration page. In the Supabase dashboard disable public signups if this project is dedicated to VoltTrace.
 
-The shared types and enums live in src/lib/features/support/contracts.ts. The browser client is in src/lib/features/support/api.ts.
+## Database migrations
 
-Complaint multipart fields: stationId, category, subject, description, optional email, evidence (repeated image files), and paymentReason plus optional transactionReference when category is payment.
+The original learning tables were created manually in the existing hosted project. The two dated migrations were applied to that project in order; do not rerun them on it. The existing records are retained, and legacy complaints intentionally have no invented tracking code. For a fresh Supabase development database only, run `supabase/baseline.sql` first, then the files under `supabase/migrations` in chronological order. Use your own fictional station records.
 
-Return a new unpredictable private access code with the ticket reference only at creation; store a secure hash of the credential on the server. Require both credentials for tracking and never expose the code in the URL, response logs or staff UI. For invalid ticket credentials return a generic 403, avoiding account or ticket enumeration. Set Cache-Control: no-store on private responses.
+`supabase/tests/` contains rollback-only SQL regression exercises. Use a development database. Generated schema types live in `src/lib/server/database.generated.ts`. The nullable RPC parameters are refined separately in `database.ts`.
 
-Backend validation, rate limiting, content verification, upload quotas, private evidence storage, RLS, idempotency and auditing must be enforced server-side. The browser input checks are not a security boundary. Do not expose staff actions or database service-role credentials publicly.
+## Customer API contracts
 
-Reopening, resolution confirmation, refunds and realtime subscriptions will get separate contracts in subsequent milestones. The current tracking view has manual refresh only.
+| Method | API               | Result                               |
+| ------ | ----------------- | ------------------------------------ |
+| GET    | /api/stations     | Active station array                 |
+| POST   | /api/complaints   | Private receipt (201)                |
+| POST   | /api/feedback     | Accepted (201)                       |
+| POST   | /api/track        | Ticket and customer-visible timeline |
+| POST   | /api/track/action | Confirm or reopen a resolved ticket  |
 
-## Frontend debugging exercise 01
+The browser never receives the server key or tracking hash. Complaint registration is an atomic database function; evidence lives in a private bucket with a three-file, 10 MB/file limit and basic format-signature checks. The API bounds request reads, validates inputs, rate-limits across instances, and uses a separate server credential. An unsuccessful write never reports success. Tracking uses a random reference and 256-bit access code, with only its SHA-256 digest stored. Customer progress refreshes every 20 seconds while visible.
 
-Work on a separate training branch. The real UI should stay working.
+## Staff workflow
 
-Open src/lib/components/layout/Header.svelte and inspect the navigation item route IDs, the resolve helper and the aria-current expression.
+Staff are verified with Supabase Auth on every protected request, followed by an active role lookup. Access tokens are short-lived and held in HTTP-only cookies; expired users sign in again. Technicians see only their assigned complaints. Operators review complaints, assign technicians, update priority and status, and publish customer-facing timeline messages. Administrators manage stations and staff activation. Payment review supports explicitly simulated refunds. Staff updates lock the record, check an expected version, enforce the lifecycle, and record audit events in a transaction. Evidence downloads require staff authorization and use a short-lived signed URL.
 
-Imagine the navigation item for feedback accidentally uses '/feedback' rather than '/(public)/feedback'. Explain why TypeScript rejects that route in this project, how a route group affects the URL, and how to correct the code. Verify with npm run check.
+The dashboard reports counts, overdue SLA items, customer ratings, open payments, and supports manual incident grouping at a station.
 
-Bonus: if you changed menuOpen from $state(false) to a plain let, describe what would happen to the mobile navigation and why.
+## Remaining production gates
+
+- End-to-end hosted HTTP verification requires the user's private server key and a real provisioned staff account. SQL transaction tests and mocked service tests are not equivalent to that verification.
+- Secure polling is intentionally used instead of exposing private tickets through a public Realtime subscription. Private authenticated Realtime is still a milestone.
+- Configure the chosen deployment adapter and proxy/body-size limits (up to 32 MB for multipart), HTTPS, trusted client address forwarding, monitoring, backups, and secret rotation.
+- Add complaint submission idempotency and a scheduled reconciliation job for orphaned private evidence, full image decoding/malware scanning, retention policies, pagination/search beyond the latest 100 complaints, and automated SLA escalation. Station geographic coordinates, maps and QR labels remain separate.
+- No live refunds, charger telemetry, or external messaging integrations are performed.
+
+## Advanced learning assessment
+
+Explain why table grants and RLS are separate; why a privileged key stays on the server; how the atomic register function avoids partial database records; why storage requires compensation; how an optimistic timestamp and row lock prevent lost updates; why a high-entropy access code can be SHA-256 hashed; and how rate limiting, state transitions and audit history are enforced. Modify a small separate API-only application to demonstrate each concept independently.

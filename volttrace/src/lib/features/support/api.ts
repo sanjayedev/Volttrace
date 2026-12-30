@@ -1,21 +1,15 @@
 import { resolve } from '$app/paths';
 import {
-	statuses,
+	isTicketDetails,
 	type FeedbackInput,
 	type StationOption,
 	type TicketCredentials,
 	type TicketDetails,
-	type TicketReceipt,
-	type TicketStatus,
-	type TicketUpdate
+	type TicketReceipt
 } from './contracts';
 
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
-}
-
-function isStatus(value: unknown): value is TicketStatus {
-	return statuses.some((status) => status === value);
 }
 
 function station(value: unknown): value is StationOption {
@@ -27,16 +21,6 @@ function station(value: unknown): value is StationOption {
 	);
 }
 
-function update(value: unknown): value is TicketUpdate {
-	return (
-		record(value) &&
-		isStatus(value.status) &&
-		typeof value.message === 'string' &&
-		typeof value.createdAt === 'string' &&
-		Number.isFinite(Date.parse(value.createdAt))
-	);
-}
-
 function receipt(value: unknown): value is TicketReceipt {
 	return (
 		record(value) &&
@@ -44,18 +28,6 @@ function receipt(value: unknown): value is TicketReceipt {
 		value.reference.length > 0 &&
 		typeof value.accessCode === 'string' &&
 		value.accessCode.length > 0
-	);
-}
-
-function ticket(value: unknown): value is TicketDetails {
-	return (
-		record(value) &&
-		typeof value.reference === 'string' &&
-		typeof value.subject === 'string' &&
-		typeof value.stationName === 'string' &&
-		isStatus(value.status) &&
-		Array.isArray(value.updates) &&
-		value.updates.every(update)
 	);
 }
 
@@ -74,6 +46,9 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
 		throw new Error('This service is not connected yet. Nothing was submitted.');
 	if (response.status === 401 || response.status === 403)
 		throw new Error('The tracking credentials could not be verified.');
+	if (response.status === 409)
+		throw new Error('The complaint status has changed. Refresh and try again.');
+	if (response.status === 413) throw new Error('Evidence or request exceeds the permitted size.');
 	if (response.status === 429)
 		throw new Error('Too many requests. Please wait before trying again.');
 	if (!response.ok)
@@ -112,10 +87,21 @@ export async function submitComplaint(input: FormData): Promise<TicketReceipt> {
 
 export async function trackComplaint(input: TicketCredentials): Promise<TicketDetails> {
 	const data = await request('track', json(input));
-	if (!ticket(data)) throw new Error('The ticket details returned by the service were invalid.');
+	if (!isTicketDetails(data))
+		throw new Error('The ticket details returned by the service were invalid.');
 	return data;
 }
 
 export function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+export async function changeTicketResolution(
+	input: TicketCredentials,
+	action: 'confirm' | 'reopen'
+): Promise<TicketDetails> {
+	const data = await request('track/action', json({ ...input, action }));
+	if (!isTicketDetails(data))
+		throw new Error('The ticket details returned by the service were invalid.');
+	return data;
 }
