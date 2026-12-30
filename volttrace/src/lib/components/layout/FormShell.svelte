@@ -15,5 +15,9 @@
 	</a>
 	<h1 class="mt-6 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
 	<p class="mt-3 max-w-xl leading-relaxed text-muted-foreground">{description}</p>
-	<div class="mt-8 rounded-xl border border-border bg-card/60 p-5 sm:p-8">{@render children()}</div>
+	<div
+		class="mt-8 min-w-0 rounded-xl border border-border bg-card/60 p-5 [overflow-wrap:anywhere] sm:p-8"
+	>
+		{@render children()}
+	</div>
 </section>

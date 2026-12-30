@@ -1,12 +1,11 @@
 # VoltTrace SQL learning archive
 
-Checkpoint: 29 December 2026. Lessons 01–08 completed; Lesson 09 (INNER JOIN) remains the next hands-on challenge.
+The original exercises and lesson 08 schema checkpoint are preserved as historical training material. Later lessons covered JOINs, aggregation, constraints, ENUMs, normalization, RLS and the first TypeScript station/complaint endpoints.
 
-- The schema checkpoint records the two application tables, the unique constraint, normalized index, foreign key, and RLS.
-- `practice/` preserves the completed INSERT, SELECT, UPDATE, DELETE and foreign-key exercises, with fictional examples and no hosted record identifiers. Run only in a disposable practice database. Some scripts depend on previous exercises; do not execute everything on the hosted project.
-- The unrelated `departments` teaching example is not part of the VoltTrace application schema.
-- No database passwords, API keys, or actual customer records are included.
+- `practice/` contains completed SQL exercises with fictional data. Run them only in a disposable learning database.
+- The original root `supabase/migrations/20261229122320_volttrace_schema_baseline.sql` file is a historical checkpoint, not the current full schema.
+- See [the current backend handoff](../volttrace/docs/backend-handoff.md) for the full fresh-database baseline, applied incremental migrations and advanced learning assessments.
+- Do not rerun historical migrations or practice queries against the hosted project.
+- No database passwords, API keys, or actual customer records are included in the archive.
 
-The hosted database already contains the schema, so **do not rerun or push the baseline migration into it**. Its migration history has not been changed. Before using a hosted migration workflow, reconcile the baseline with any local work and verify the schema in a fresh local database. No new backend endpoints or upcoming lesson answers were added.
-
-For the next session: complete Lesson 09's INNER JOIN challenge, then follow the [backend handoff](../volttrace/docs/backend-handoff.md) for the API milestone.
+The current training focus is advanced architecture, security, transactions, concurrency, optimization and backend-only independent assessments.

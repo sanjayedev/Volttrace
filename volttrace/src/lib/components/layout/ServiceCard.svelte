@@ -13,15 +13,17 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <a
 	{href}
-	class="group flex min-h-48 flex-col gap-5 border-b border-border p-5 transition-colors hover:bg-card sm:rounded-xl sm:border sm:p-6"
+	class="group flex flex-col gap-4 rounded-xl border border-border bg-card/40 p-5 transition-colors hover:border-primary/60 hover:bg-card sm:p-6"
 >
 	<div class="flex items-center justify-between text-primary">
-		<span
-			class="grid size-10 place-items-center rounded-lg border border-border bg-card group-hover:border-primary/40"
-		>
+		<span class="grid size-10 place-items-center rounded-lg bg-primary/10">
 			{@render icon()}
 		</span>
-		<ArrowUpRight size={19} aria-hidden="true" />
+		<ArrowUpRight
+			class="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-safe:transition-transform"
+			size={19}
+			aria-hidden="true"
+		/>
 	</div>
 	<div class="mt-auto">
 		<h3 class="text-base font-semibold">{title}</h3>

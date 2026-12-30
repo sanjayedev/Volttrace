@@ -64,3 +64,25 @@ export interface TicketDetails {
 	stationName: string;
 	updates: TicketUpdate[];
 }
+
+export function isTicketDetails(value: unknown): value is TicketDetails {
+	if (typeof value !== 'object' || value === null) return false;
+	const ticket = value as Record<string, unknown>;
+	return (
+		typeof ticket.reference === 'string' &&
+		typeof ticket.subject === 'string' &&
+		typeof ticket.stationName === 'string' &&
+		statuses.some((status) => status === ticket.status) &&
+		Array.isArray(ticket.updates) &&
+		ticket.updates.every((entry: unknown) => {
+			if (typeof entry !== 'object' || entry === null) return false;
+			const update = entry as Record<string, unknown>;
+			return (
+				statuses.some((status) => status === update.status) &&
+				typeof update.message === 'string' &&
+				typeof update.createdAt === 'string' &&
+				Number.isFinite(Date.parse(update.createdAt))
+			);
+		})
+	);
+}

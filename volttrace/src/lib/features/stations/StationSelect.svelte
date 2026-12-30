@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { listStations, errorMessage } from '#lib/features/support/api.js';
@@ -14,6 +15,10 @@
 		error = '';
 		try {
 			stations = await listStations();
+			const requested = page.url.searchParams.get('station');
+			if (!value && requested && stations.some((station) => station.id === requested))
+				value = requested;
+			else if (requested && !value) error = 'This station is unavailable. Choose another station.';
 		} catch (cause) {
 			error = errorMessage(cause);
 		} finally {
@@ -46,6 +51,17 @@
 			<option value={station.id}>{station.name} · {station.locality}</option>
 		{/each}
 	</select>
+	{#each stations.filter((item) => item.id === value) as selected (selected.id)}
+		<a
+			class="w-fit text-sm text-primary hover:underline"
+			target="_blank"
+			rel="noopener noreferrer"
+			href={'https://www.openstreetmap.org/search?query=' +
+				encodeURIComponent(selected.locality + ', Coimbatore, Tamil Nadu, India')}
+		>
+			View {selected.locality} on OpenStreetMap ↗
+		</a>
+	{/each}
 	{#if error}
 		<div class="flex flex-wrap items-center gap-2" role="status">
 			<p class="flex-1 text-sm text-muted-foreground">{error}</p>

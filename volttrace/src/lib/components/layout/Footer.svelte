@@ -18,6 +18,7 @@
 			<a class="hover:text-primary" href={resolve('/(public)/feedback')}>Feedback</a>
 			<a class="hover:text-primary" href={resolve('/(public)/complaints/new')}>Report an issue</a>
 			<a class="hover:text-primary" href={resolve('/(public)/track')}>Track complaint</a>
+			<a class="hover:text-primary" href={resolve('/admin/login')}>Staff portal</a>
 		</nav>
 	</div>
 </footer>

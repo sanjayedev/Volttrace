@@ -1,29 +1,16 @@
 import type { RequestHandler } from './$types';
-import { categories } from '#lib/features/support/contracts.js';
+import { failure, privateHeaders, readComplaintForm } from '#lib/server/support/http.js';
+import { registerComplaint } from '#lib/server/support/repository.js';
+import { rateLimit } from '#lib/server/support/rate-limit.js';
+import { validateComplaint } from '#lib/server/support/validation.js';
 
-export const POST: RequestHandler = async ({ request }) => {
-	let formData: FormData;
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	try {
-		formData = await request.formData();
-	} catch {
-		return Response.json({ message: 'Invalid form data' }, { status: 400 });
+		await rateLimit(getClientAddress, 'complaint');
+		const input = await validateComplaint(await readComplaintForm(request));
+		const receipt = await registerComplaint(input);
+		return Response.json(receipt, { status: 201, headers: privateHeaders });
+	} catch (cause) {
+		return failure(cause);
 	}
-	const stationId = formData.get('stationId');
-	const category = formData.get('category');
-	const subject = formData.get('subject');
-	const description = formData.get('description');
-	if (
-		typeof stationId !== 'string' ||
-		!stationId.trim() ||
-		!categories.some((item) => item === category) ||
-		typeof subject !== 'string' ||
-		subject.trim().length < 5 ||
-		subject.trim().length > 120 ||
-		typeof description !== 'string' ||
-		description.trim().length < 10 ||
-		description.trim().length > 2000
-	) {
-		return Response.json({ message: 'Invalid complaint details' }, { status: 400 });
-	}
-	return Response.json({ message: 'Validation passed. Storage pending.' }, { status: 501 });
 };
