@@ -24,10 +24,21 @@ async function staffIdentity(id: string): Promise<StaffIdentity | null> {
 
 export async function signInStaff(email: string, password: string, cookies: Cookies) {
 	const { data, error } = await createPublicClient().auth.signInWithPassword({ email, password });
+	if (error?.status === 429)
+		throw new HttpFailure(429, 'Too many sign-in attempts. Please wait before trying again.');
+	if (error?.code === 'invalid_credentials')
+		throw new HttpFailure(403, 'Check your work email and password, then try again.');
 	if (error || !data.session || !data.user)
-		throw new HttpFailure(403, 'Staff credentials could not be verified.');
+		throw new HttpFailure(
+			503,
+			'Staff sign-in is temporarily unavailable. Try again later or contact your administrator.'
+		);
 	const staff = await staffIdentity(data.user.id);
-	if (!staff) throw new HttpFailure(403, 'Staff credentials could not be verified.');
+	if (!staff)
+		throw new HttpFailure(
+			403,
+			'Your account has no active staff access. Contact your VoltTrace administrator.'
+		);
 	// Short-lived access token only. No browser-accessible tokens or refresh token.
 	cookies.set(cookieName, data.session.access_token, {
 		path: '/admin',
